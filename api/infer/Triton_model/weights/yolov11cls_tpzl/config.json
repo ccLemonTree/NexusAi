@@ -14,8 +14,8 @@
       "dims": [
         1,
         3,
-        224,
-        224
+        512,
+        512
       ],
       "is_shape_tensor": false
     }
@@ -26,7 +26,7 @@
       "data_type": "TYPE_FP32",
       "dims": [
         1,
-        7
+        8
       ],
       "is_shape_tensor": false
     }
@@ -69,22 +69,24 @@
   "conf_thres": 0.95,
   "iou_thres": 0.2,
   "classes": [
+    "twp",
+    "zc",
     "hp",
     "mh",
     "sp",
-    "tw",
     "xhp",
-    "zc",
-    "zd"
+    "zd",
+    "huapin"
   ],
   "classes_zh": [
+    "条纹屏",
+    "正常",
     "黑屏",
     "模糊",
     "色偏",
-    "条纹",
     "雪花屏",
-    "正常",
-    "遮挡"
+    "遮挡",
+    "花屏"
   ]
   ,
     "show": "true"
