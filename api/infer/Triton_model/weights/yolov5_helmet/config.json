@@ -66,7 +66,7 @@
   "model_warmup": [],
 
 	"model_version": [1],
-	"conf_thres": 0.8,
+	"conf_thres": 0.85,
 	"iou_thres": 0.2,
     "classes": ["yolov5nohead","yolov5head"],
     "classes_zh": ["未戴头盔","戴头盔"],

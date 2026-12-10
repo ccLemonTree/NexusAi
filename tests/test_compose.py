@@ -23,6 +23,13 @@ class ComposeTest(unittest.TestCase):
         self.assertIn('RERANK_ENABLED: "${RERANK_ENABLED:-false}"', compose)
         self.assertIn('RERANKER_URL: "${RERANKER_URL:-}"', compose)
 
+    def test_redis_detection_deployment_allows_missing_http_services(self):
+        compose = pathlib.Path("docker-compose.redis.yml").read_text(encoding="utf-8")
+        self.assertIn('INFER_BACKEND: "${INFER_BACKEND:-fire}"', compose)
+        self.assertIn('VECTOR_SEARCH_ENABLED: "${VECTOR_SEARCH_ENABLED:-false}"', compose)
+        for name in ("STRUCT_EMBEDDING_MODEL", "VLLM_BASE_URL"):
+            self.assertIn(f'{name}: "${{{name}:-}}"', compose)
+
 
 if __name__ == "__main__":
     unittest.main()
