@@ -45,7 +45,7 @@ async def _get_eos_client(max_retries: int = 2):
     async with _eos_client_lock:
         if _eos_client is not None:
             return _eos_client
-        endpoint, ak, sk, bucket = _validate_eos_config()
+        endpoint, ak, sk, _ = _validate_eos_config()
         last_error = None
         for attempt in range(1, max_retries + 1):
             try:
@@ -55,7 +55,6 @@ async def _get_eos_client(max_retries: int = 2):
                     endpoint_url=endpoint,
                     config=BotocoreConfig(connect_timeout=5, read_timeout=30, retries={"max_attempts": 2}, max_pool_connections=50),
                 ).__aenter__()
-                await _eos_client.head_bucket(Bucket=bucket)
                 return _eos_client
             except Exception as e:
                 last_error = e
