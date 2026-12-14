@@ -117,7 +117,7 @@ def cangqiong_detector(triton_client, service_name, init_data, img, label_to_det
         # 依次追加各个crop
         if crops is not None and len(crops) > 0:
             for idx, _ in enumerate(crops):
-                user_text_parts.append(f"--- 帧 {idx + 1} ---")
+                user_text_parts.append(f"--- 目标 {idx + 1} ---")
                 vision_token_list.append("<|vision_start|><|image_pad|><|vision_end|>")
 
     user_prompt = "\n".join(user_text_parts)
