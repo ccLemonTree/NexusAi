@@ -262,9 +262,9 @@ Safehead-person:
       - sam3_Person
   1:
     label:
-      - yolov5nohead
+      - rf_head
   param:
-    - conf: 0.5
+    - conf: 0.85
       desc: 置信度
     - iou: 0.2
       desc: 重叠度
