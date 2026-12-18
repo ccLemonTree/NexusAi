@@ -45,8 +45,9 @@ class Model(ModelClass):
                 pass
 
             if cut_img is not None:
-                labels = cfg.logicModelDict[self.logicModelName][0]['label']
-                bg_result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo)
+                model = cfg.logicModelDict[logic_name]
+                labels = model.get(1, model[0])["label"]
+                bg_result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo, label_rules=self.second_rules)
                 for current_obj in self.logicResult:
                     cur_box = [current_obj.x1, current_obj.x2, current_obj.y1, current_obj.y2]
                     for bg_obj in bg_result:

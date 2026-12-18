@@ -2,6 +2,7 @@
 from copy import copy
 
 from api.infer.Utils.class_info import ModelClass
+from api.infer.Utils.config import label_thresholds
 from api.infer.running import analyseRun
 from tools.logger_tools import CangQiong_Smart_Model_logger as logger
 
@@ -41,22 +42,24 @@ def run_wearable_rules(image, detections, camera_info, model_config, label_rules
         face_label, = model_config[next(iter(label_rules))][0]["label"]
         item_to_rule = {}
         item_rules = {}
+        face_conf = {}
         for rule_name, params in label_rules.items():
             config = model_config[rule_name]
-            settings = {
-                "conf": params.get("conf", config["param"][0]["conf"]),
-                "iou": params.get("iou", config["param"][1]["iou"]),
-            }
+            default = params.get("conf", config["param"][0]["conf"])
+            faces_conf = label_thresholds(config[0], params)
+            items_conf = label_thresholds(config[1], params, 1)
             for item_label in config[1]["label"]:
                 item_to_rule[item_label] = rule_name
-                item_rules[item_label] = settings
+                item_rules[item_label] = {"conf": items_conf.get(item_label, default),
+                                          "iou": params.get("iou", config["param"][1]["iou"])}
+                face_conf[item_label] = faces_conf.get(face_label, default)
 
         faces = [box for box in detections
                  if box.classname == face_label and box.width() > 0 and box.height() > 0]
         faces_by_item = {
             label: {index: face for index, face in enumerate(faces)
-                    if face.confidence > settings["conf"]}
-            for label, settings in item_rules.items()
+                    if face.confidence > face_conf[label]}
+            for label in item_rules
         }
         image_height, image_width = image.shape[:2]
         results = {}
@@ -103,6 +106,6 @@ class Model(ModelClass):
     def execute(self):
         results = run_wearable_rules(
             self.picture, self.logicResult, self.cameraInfo, self.cfg.logicModelDict,
-            {self.logicModelName: {"conf": self.conf, "iou": self.iou}},
+            {self.logicModelName: self.labelRules.get(self.logicModelName, {})},
         )
         return results.get(self.logicModelName, {}).get("bbox", []), []

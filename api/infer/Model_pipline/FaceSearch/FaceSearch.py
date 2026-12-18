@@ -18,11 +18,12 @@ class Model(ModelClass):
         try:
             boundingboxs = []
             labels = cfg.logicModelDict[self.logicModelName][1]['label']
-            models = LabelToModel(labels, cfg.unlogicModelDict)
+            models, defaults = LabelToModel(labels, cfg.unlogicModelDict)
             for i, info in enumerate(self.logicResult):
                 cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
                 for aly, value in models.items():
-                    bounding = self.tritonServer.run(aly, cut_img, self.cameraInfo, label_to_detect=value,
+                    rules = {label: self.second_rules.get(label, defaults[label]) for label in value}
+                    bounding = self.tritonServer.run(aly, cut_img, self.cameraInfo, label_to_detect=rules,
                                                           box_info=info)
                     if len(bounding)== 0:
                         continue

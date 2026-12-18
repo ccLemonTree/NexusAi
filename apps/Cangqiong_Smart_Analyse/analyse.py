@@ -428,23 +428,59 @@ async def openai_vllm_byte(
 
 
 def _run_analyse_sync(camerInfo, setsLabel, label_details):
+    from api.infer.Utils.config import label_conf_fields
+
     if isinstance(label_details, dict):
         label_details = [{"label": label, "analysisParams": rule} for label, rule in label_details.items()]
+    if not isinstance(label_details, list) or any(
+        not isinstance(item, dict) or not isinstance(item.get("label"), str)
+        or not isinstance(item.get("analysisParams"), dict) for item in label_details
+    ):
+        return JSONResponse(status_code=400, content={"message": "labelDetails 每项必须包含 label 和 analysisParams 对象"})
 
     grouped_rules = {}
     for label in setsLabel:
+        model = cfg.logicModelDict.get(label, {})
+        first = label_conf_fields(model.get(0, {}))
+        second = label_conf_fields(model.get(1, {}), 1)
         defaults = {
             key: value
-            for param in cfg.logicModelDict.get(label, {}).get("param", [])
+            for param in model.get("param", [])
             for key, value in param.items() if key != "desc"
         }
         configured = [item["analysisParams"] for item in label_details if item["label"] == label]
         unique = {}
         for params in configured or [{}]:
             rule = {**defaults, **params}
-            for name in ("conf", "iou"):
-                if name in rule:
-                    rule[name] = float(rule[name])
+            rule.pop("_override_model_conf", None)
+            for field in first:
+                legacy = field.replace("conf_0_", "conf_", 1)
+                if legacy in rule:
+                    rule.setdefault(field, rule.pop(legacy))
+            for name, value in rule.items():
+                if name not in ("conf", "iou") and not name.startswith("conf_"):
+                    continue
+                if name.startswith("conf_") and name not in first and name not in second:
+                    return JSONResponse(status_code=400, content={"message": f"{label} 不支持参数 {name}"})
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    number = None
+                if isinstance(value, bool) or number is None or not 0 <= number <= 1:
+                    return JSONResponse(status_code=400, content={"message": f"{label} 的 {name} 必须为 0~1 数值"})
+                rule[name] = number
+            # 旧 conf 只调整沿用统一默认值的标签，保留单独配置的阈值。
+            if "conf" in params:
+                configured_conf = model.get(0, {}).get("label_conf", {})
+                for field, child in first.items():
+                    if child in configured_conf and configured_conf[child] == defaults.get("conf") and rule["conf"] != defaults.get("conf"):
+                        rule.setdefault(field, rule["conf"])
+                    elif label == "Smoking-handsmoking" and child in configured_conf:
+                        # 旧版人体检测还受 YOLOv5 预过滤下限约束。
+                        rule.setdefault(field, max(configured_conf[child], rule["conf"]))
+                if label.startswith(("Wearable-", "Face_Rec-")):
+                    for field in second:
+                        rule.setdefault(field, rule["conf"])
             if "time" in rule:
                 rule["time"] = int(rule["time"])
             key = json.dumps(rule, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -477,26 +513,21 @@ def _run_analyse_sync(camerInfo, setsLabel, label_details):
 
 
 def _run_analyse_batch(camerInfo, setsLabel, label_rules):
+    from api.infer.Utils.config import detection_rule, label_thresholds
+
     logicLabels = list(cfg.logicModelDict.keys())
-    unlogicAnalysis = set()
-    logicAnalysis = set()
+    firstAnalysis = set()
     first_stage_rules = {}
 
     for lab in setsLabel:
-        rule = label_rules.get(lab)
-        first_stage_labels = cfg.logicModelDict[lab][0]["label"] if lab in logicLabels else [lab]
-        if rule:
-            for first_stage_label in first_stage_labels:
-                current_rule = first_stage_rules.get(first_stage_label)
-                if current_rule is None or rule.get("conf", 0) < current_rule.get("conf", 0):
-                    first_stage_rules[first_stage_label] = rule
-        if lab in logicLabels:
-            for i in cfg.logicModelDict[lab][0]["label"]:
-                logicAnalysis.add(i)
-        else:
-            unlogicAnalysis.add(lab)
+        rule = label_rules.get(lab, {})
+        stage = cfg.logicModelDict[lab][0] if lab in logicLabels else {"label": [lab]}
+        firstAnalysis.update(stage["label"])
+        if not rule and not stage.get("label_conf"):
+            continue
+        for label in stage["label"]:
+            first_stage_rules[label] = detection_rule(stage, label, rule, first_stage_rules.get(label))
 
-    firstAnalysis = unlogicAnalysis | logicAnalysis
     firstResult = analyseRun(firstAnalysis, camerInfo.imgsList, camerInfo, first_stage_rules)
 
     fuctureList = []
@@ -510,11 +541,12 @@ def _run_analyse_batch(camerInfo, setsLabel, label_rules):
             wearable_rules[lab] = label_rules.get(lab, {})
             continue
         comparisonList = cfg.logicModelDict[lab][0]["label"] if logicFlag else [lab]
+        label_conf = label_thresholds(cfg.logicModelDict[lab][0], label_rules[lab]) if logicFlag else {}
         conf_thres = label_rules.get(lab, {}).get("conf", 0)
         firstResultInLogic = [
             b for b in firstResult
             if ((b.classname in comparisonList) or (b.classname in logicLabels))
-            and b.confidence >= conf_thres
+            and b.confidence >= label_conf.get(b.classname, conf_thres)
         ]
         if logicFlag:
             logicResultList = logicAnalysisDict.get(lab, [])

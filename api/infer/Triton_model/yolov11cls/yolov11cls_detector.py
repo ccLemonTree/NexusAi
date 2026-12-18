@@ -92,19 +92,17 @@ def yolov11cls(triton_client, service_name, init_data, img, label_to_detect, box
             time_json["post_time"] = postprocessing_start - pretreatment_end
             time_json["processing_time"] = postprocessing_end - postprocessing_start
             return result_to_return, time_json
-        flag = True if len(label_to_detect) == 0 else False
-        detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, conf_thres,
+        rules = label_to_detect if isinstance(label_to_detect, dict) else {}
+        detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, 0,
                                        iou_thres, label_names)
         logger.info(f"**************{detected_objects}*****************")
-        for i in range(len(detected_objects)):
-            box = detected_objects[i]
-            if box.confidence > conf_thres:
-                
-                if flag:
-                    result_to_return.append(box)
-                else:
-                    if label_names[box.classID] in label_to_detect:
-                        result_to_return.append(box)
+        for box in detected_objects:
+            if label_to_detect and box.classname not in label_to_detect:
+                continue
+            rule = rules.get(box.classname, {})
+            threshold = rule["conf"] if rule.get("_override_model_conf") else conf_thres
+            if box.confidence > threshold:
+                result_to_return.append(box)
         postprocessing_end = time.time()  # 时间测试
         time_json["Pretreatment"] = pretreatment_end - pretreatment_start
         time_json["post_time"] = postprocessing_start - pretreatment_end

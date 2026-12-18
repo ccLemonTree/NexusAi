@@ -82,21 +82,16 @@ def yolov11det(triton_client, service_name, init_data, img, label_to_detect,box_
         time_json["post_time"] = postprocessing_start - pretreatment_end
         time_json["processing_time"] = postprocessing_end - postprocessing_start
         return result_to_return, time_json
-    flag = True if len(label_to_detect) == 0 else False
-    detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, conf_thres,
+    thresholds = {name: rule["conf"] for name, rule in label_to_detect.items()
+                  if isinstance(rule, dict) and rule.get("_override_model_conf")} if isinstance(label_to_detect, dict) else {}
+    min_conf = min([conf_thres, *thresholds.values()])
+    detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, min_conf,
                                           iou_thres, label_names)
-    for i in range(len(detected_objects)):
-        box = detected_objects[i]
-        if box.confidence > conf_thres if conf is None else conf:
-            # box.x1 += box_info.x1
-            # box.x2 += box_info.x2
-            # box.y1 += box_info.y1
-            # box.y2 += box_info.y2
-            if flag:
-                result_to_return.append(box)
-            else:
-                if label_names[box.classID] in label_to_detect:
-                    result_to_return.append(box)
+    for box in detected_objects:
+        if label_to_detect and box.classname not in label_to_detect:
+            continue
+        if box.confidence > thresholds.get(box.classname, conf_thres) if conf is None else conf:
+            result_to_return.append(box)
 
     postprocessing_end = time.time()  # 时间测试
     time_json["Pretreatment"] = pretreatment_end - pretreatment_start

@@ -19,6 +19,7 @@ class Model(ModelClass):
         try:
             boundingboxs = []
             labels = cfg.logicModelDict[self.logicModelName][1]['label']
+            match_conf = self.second_rules.get(labels[0], {}).get("conf", self.conf)
             models ,modelConf= LabelToModel(labels, cfg.unlogicModelDict)
             for i, info in enumerate(self.logicResult):
                 cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
@@ -42,7 +43,7 @@ class Model(ModelClass):
 
                         sonbounding.classname = self.logicModelName
                         distance = search_data[0][0]['distance']
-                        if distance > self.conf:
+                        if distance > match_conf:
                             sonbounding.x1 = info.x1
                             sonbounding.x2 = info.x2
                             sonbounding.y1 = info.y1

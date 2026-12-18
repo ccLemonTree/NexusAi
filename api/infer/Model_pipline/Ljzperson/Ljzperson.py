@@ -38,7 +38,7 @@ class Model(ModelClass):
             k = 0
             appends = []
             redx = []
-            param1 = cfg.logicModelDict[self.logicModelName][1]['label'][0]
+            param1 = cfg.logicModelDict[self.logicModelName][0]['label'][2]
             for info in self.logicResult:
                 if info.classname == param1:
                     for indexss,dbinfo in enumerate(self.logicResult):

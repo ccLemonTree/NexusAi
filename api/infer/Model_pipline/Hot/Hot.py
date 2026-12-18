@@ -68,7 +68,7 @@ class Model(ModelClass):
                     labels,
                     [self.picture, self.picture],
                     self.cameraInfo,
-                    box_info=info
+                    label_rules=self.second_rules, box_info=info
                 )
 
                 if len(result) != 0 and self.has_intersect_or_near_result(info, result):

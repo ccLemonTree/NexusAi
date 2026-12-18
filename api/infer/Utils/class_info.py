@@ -13,6 +13,7 @@ ROI
 # 设备相关信息
 import time
 from tools.init import cfg
+from api.infer.Utils.config import label_thresholds
 
 
 class CameraInfo:
@@ -60,9 +61,18 @@ class ModelClass(object):
         self.tritonServer = tritonServer
         self.labelRules = label_rules
         self.cfg = cfg
-        self.conf = self.cfg.logicModelDict[self.logicModelName]['param'][0]['conf'] if self.labelRules.get(self.logicModelName,None) is None else self.labelRules[self.logicModelName]['conf']
-        self.iou = self.cfg.logicModelDict[self.logicModelName]['param'][1]['iou'] if self.labelRules.get(self.logicModelName,None) is None else self.labelRules[self.logicModelName]['iou']
-        self.logicResult = [i for i in logicResults if i.confidence > self.conf]
+        model = self.cfg.logicModelDict[modelname]
+        rule = label_rules.get(modelname) or {}
+        defaults = {k: v for item in model.get("param", []) for k, v in item.items() if k != "desc"}
+        self.conf = rule.get("conf", defaults.get("conf"))
+        self.iou = rule.get("iou", defaults.get("iou"))
+        label_conf = label_thresholds(model[0], rule)
+        self.second_rules = {
+            label: {"conf": conf, "_override_model_conf": True}
+            for label, conf in label_thresholds(model.get(1, {}), rule, 1).items()
+        }
+        self.logicResult = [box for box in logicResults
+                            if box.confidence > label_conf.get(box.classname, self.conf)]
     def pic2base64(self,image):
         import cv2
         import base64

@@ -84,19 +84,20 @@ def retina(triton_client, service_name, init_data, img, label_rules, box_info, c
         return result_to_return, time_json
 
     # 修改此处  后处理  套用此结构 detected_objects = [ BoundingBox(label, score, box[0], box[2], box[1], box[3], origin_w, origin_h,label_names[label])]
+    label_name = label_names[0]
+    if isinstance(label_rules, dict):
+        conf_thres = label_rules.get(label_name, {}).get("conf", conf_thres)
     dets, landms = bounding_decode(
         img,
         output_data[0],  # 位置输出
         output_data[1],  # 置信度输出
         output_data[2],  # 关键点输出
-        0.2,
+        min(0.2, conf_thres),
         iou_thres
     )
-    label_name = label_names[0]
     for box,landms in zip(dets,landms):
-        box= np.array(box[:4],dtype=int)
-        x1,y1,x2,y2 = box
-        conf=np.clip(box[:4],0,1,dtype=float)[0]
+        conf = float(box[4])
+        x1,y1,x2,y2 = np.array(box[:4], dtype=int)
         landms = np.array(landms,dtype=int).tolist()
         landmark_dict = {}
         key_list = ['left_eye', 'right_eye', 'nose', 'left_mouth_corner', 'right_mouth_corner']
@@ -104,7 +105,7 @@ def retina(triton_client, service_name, init_data, img, label_rules, box_info, c
             x = landms[idx * 2]
             y = landms[idx * 2 + 1]
             landmark_dict[name] = [x, y]
-        if conf>=(label_rules[label_name]['conf'] if isinstance(label_rules,dict) else conf_thres):
+        if conf >= conf_thres:
             result_to_return.append(BoundingBox(0,conf,x1,x2,y1,y2,image_width,image_height,"face",parames_vector=landmark_dict.copy()))
 
     postprocessing_end = time.time()  # 时间测试

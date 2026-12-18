@@ -82,15 +82,18 @@ def yolov5(triton_client, service_name, init_data, img, label_rules,box_info, co
         time_json["processing_time"] = postprocessing_end - postprocessing_start
         return result_to_return, time_json
 
-    detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, conf_thres,
+    # NMS 前保留低阈值标签的候选框，之后仍按各自阈值过滤。
+    min_conf = min((rule["conf"] for rule in label_rules.values() if rule.get("_override_model_conf")),
+                   default=conf_thres)
+    min_conf = min(min_conf, conf_thres)
+    detected_objects = postprocess(output_data[0], img.shape[1], img.shape[0], input_shape, min_conf,
                                           iou_thres, label_names)
-    detects = list(label_rules.keys())
-    for i in range(len(detected_objects)):
-        box = detected_objects[i]
-        label_name = label_names[box.classID]
-        if label_name in detects:
-            if box.confidence > (label_rules[label_name]['conf'] if isinstance(label_rules,dict) else conf_thres):
-                result_to_return.append(box)
+    for box in detected_objects:
+        rule = label_rules.get(box.classname)
+        if not rule or (not rule.get("_override_model_conf") and box.confidence < conf_thres):
+            continue
+        if box.confidence > rule["conf"]:
+            result_to_return.append(box)
 
     postprocessing_end = time.time()  # 时间测试
     time_json["Pretreatment"] = pretreatment_end - pretreatment_start

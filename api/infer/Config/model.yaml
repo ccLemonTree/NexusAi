@@ -1,3 +1,5 @@
+# 每轮 label_conf 是各标签默认置信度。平台字段为 conf_轮次_标签名（空格换成下划线）。
+# 单轮单标签沿用 conf。param.conf 保留为旧版回退值，iou 及其他业务参数不变。
 # 文搜车牌检测
 PlateSearch-car:
   0:
@@ -5,9 +7,10 @@ PlateSearch-car:
       - car
       - truck
       - dwztc
-  1:
-    label:
-      - plate
+    label_conf:
+      car: 0.8
+      truck: 0.8
+      dwztc: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -21,9 +24,13 @@ Face_Rec-person:
   0:
     label:
       - face
+    label_conf:
+      face: 0.8
   1:
     label:
       - face_vector
+    label_conf:
+      face_vector: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -41,9 +48,13 @@ FaceSearch-person:
   0:
     label:
       - personnew
+    label_conf:
+      personnew: 0.8
   1:
     label:
       - face
+    label_conf:
+      face: 0.67
   param:
     - conf: 0.8
       desc: 置信度
@@ -62,9 +73,15 @@ LPRec-car:
       - car
       - truck
       - dwztc
+    label_conf:
+      car: 0.8
+      truck: 0.8
+      dwztc: 0.8
   1:
     label:
       - fastvlm_plate
+    label_conf:
+      fastvlm_plate: 0.35
   param:
     - conf: 0.8
       desc: 置信度
@@ -78,9 +95,8 @@ Reappear-person:
   0:
     label:
       - sam3_Person
-  1:
-    label:
-      - sam3_Person
+    label_conf:
+      sam3_Person: 0.85
   param:
     - conf: 0.85
       desc: 置信度
@@ -96,9 +112,8 @@ Exceed-person:
   0:
     label:
       - personnew
-  1:
-    label:
-      - personnew
+    label_conf:
+      personnew: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -114,6 +129,8 @@ Exceed-car:
   0:
     label:
       - car
+    label_conf:
+      car: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -129,9 +146,13 @@ DpcHelment-ride:
   0:
     label:
       - dpc_person
+    label_conf:
+      dpc_person: 0.8
   1:
     label:
       - yolov5nohead
+    label_conf:
+      yolov5nohead: 0.85
   param:
     - conf: 0.8
       desc: 置信度
@@ -145,9 +166,13 @@ Smoking-handsmoking:
   0:
     label:
       - personnew
+    label_conf:
+      personnew: 0.25
   1:
     label:
       - zuidiaoyan
+    label_conf:
+      zuidiaoyan: 0.85
   rer_label:
       - 吸烟的人
       - 没吸烟的人
@@ -165,9 +190,13 @@ Phone-handphone:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.85
   1:
     label:
       - sam3_Phone
+    label_conf:
+      sam3_Phone: 0.8
   param:
     - conf: 0.85
       desc: 置信度
@@ -181,6 +210,13 @@ illegal-ele:
   0:
     label:
       - elev7
+    label_conf:
+      elev7: 0.8
+  1:  # 到达违停时间后复查底图
+    label:
+      - elev7
+    label_conf:
+      elev7: 0.25
   param:
     - time: 300
       desc: 违停时间
@@ -197,6 +233,16 @@ illegal-car:
     label:
       - car
       - truck
+    label_conf:
+      car: 0.8
+      truck: 0.8
+  1:  # 到达违停时间后复查底图
+    label:
+      - car
+      - truck
+    label_conf:
+      car: 0.25
+      truck: 0.25
   param:
     - time: 1
       desc: 违停时间配置
@@ -211,9 +257,13 @@ Ridepersons-person:
   0:
     label:
       - dpc_person
+    label_conf:
+      dpc_person: 0.8
   1:
     label:
       - dpc_head
+    label_conf:
+      dpc_head: 0.84
   param:
     - conf: 0.8
       desc: 置信度
@@ -230,9 +280,11 @@ Ljzperson-ljz:
       - bubble_chamber
       - personnew
       - carton
-  1:
-    label:
-      - personnew
+    label_conf:
+      rubbish_bag: 0.8
+      bubble_chamber: 0.8
+      personnew: 0.8
+      carton: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -245,9 +297,13 @@ Ztctest-cls:
   0:
     label:
       - dwztc
+    label_conf:
+      dwztc: 0.8
   1:
     label:
       - sam3_construction waste
+    label_conf:
+      sam3_construction waste: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -260,9 +316,13 @@ Safehead-person:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.85
   1:
     label:
       - rf_head
+    label_conf:
+      rf_head: 0.8
   param:
     - conf: 0.85
       desc: 置信度
@@ -279,14 +339,13 @@ Quality-image:
       - twp
       - xhp
       - huapin
+    label_conf:
+      hp: 0.95
+      sp: 0.95
+      twp: 0.95
+      xhp: 0.95
+      huapin: 0.95
 
-  1:
-    label:
-      - hp
-      - sp
-      - twp
-      - xhp
-      - huapin
   param:
     - conf: 0.95
       desc: 置信度
@@ -299,6 +358,8 @@ Fall-person:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   rer_label:
       - 跌倒的人
       - 没跌倒的人
@@ -317,9 +378,13 @@ Hot-work:
   0:
     label:
       - rf_start
+    label_conf:
+      rf_start: 0.75
   1:
     label:
       - personnew
+    label_conf:
+      personnew: 0.25
   param:
     - conf: 0.75
       desc: 置信度
@@ -333,6 +398,8 @@ Ocr-pp:
   0:
     label:
       - ocr
+    label_conf:
+      ocr: 0.75
   param:
     - conf: 0.75
       desc: 置信度
@@ -347,6 +414,9 @@ Parcel-person:
     label:
       - sam3_Person
       - sam3_Cardboard box
+    label_conf:
+      sam3_Person: 0.85
+      sam3_Cardboard box: 0.85
   param:
     - conf: 0.85
       desc: 置信度
@@ -361,6 +431,8 @@ Color-plate:
   0:
     label:
       - sam3_License plate
+    label_conf:
+      sam3_License plate: 0.85
   param:
     - conf: 0.85
       desc: 置信度
@@ -374,6 +446,9 @@ Charging-gun:
     label:
       - sam3_ev charging gun
       - sam3_Car
+    label_conf:
+      sam3_ev charging gun: 0.85
+      sam3_Car: 0.85
   param:
     - conf: 0.85
       desc: 置信度
@@ -386,9 +461,8 @@ Exceeds-num:
   0:
     label:
       - personnew
-  1:
-    label:
-      - personnew
+    label_conf:
+      personnew: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -405,9 +479,8 @@ Trash-big:
   0:
     label:
       - sam3_Litter
-  1:
-    label:
-      - sam3_Litter
+    label_conf:
+      sam3_Litter: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -422,6 +495,9 @@ Stray-dog:
     label:
       - sam3_Dog
       - sam3_Person
+    label_conf:
+      sam3_Dog: 0.8
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -437,6 +513,10 @@ Sticker-person:
       - sam3_Advertisement sticker
       - sam3_Paper notice
       - sam3_Person
+    label_conf:
+      sam3_Advertisement sticker: 0.8
+      sam3_Paper notice: 0.8
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -450,6 +530,9 @@ Fishing-person:
     label:
       - sam3_Fishing rod
       - sam3_Person
+    label_conf:
+      sam3_Fishing rod: 0.8
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -464,6 +547,10 @@ Dog-leash:
       - sam3_Dog
       - sam3_Person
       - sam3_Leash
+    label_conf:
+      sam3_Dog: 0.8
+      sam3_Person: 0.8
+      sam3_Leash: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -477,6 +564,8 @@ chushai-fire:
   0:
     label:
       - rf_firemd
+    label_conf:
+      rf_firemd: 0.2
   param:
     - conf: 0.2
       desc: 置信度
@@ -489,6 +578,8 @@ chushai-smoke:
   0:
     label:
       - rf_smokemd
+    label_conf:
+      rf_smokemd: 0.2
   param:
     - conf: 0.2
       desc: 置信度
@@ -502,9 +593,13 @@ ReflectivevestNo-person:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   1:
     label:
       - sam3_Green Reflective Vest
+    label_conf:
+      sam3_Green Reflective Vest: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -518,9 +613,13 @@ ReflectivevestYes-person:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   1:
     label:
       - sam3_Green Reflective Vest
+    label_conf:
+      sam3_Green Reflective Vest: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -534,9 +633,9 @@ Children-person:
     label:
       - sam3_Children
       - sam3_Person
-  1:
-    label:
-      - sam3_Person
+    label_conf:
+      sam3_Children: 0.8
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -549,9 +648,13 @@ Phonelogic-handphone:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.1
   1:
     label:
       - sam3_Phone
+    label_conf:
+      sam3_Phone: 0.8
   param:
     - conf: 0.1
       desc: 置信度
@@ -566,6 +669,8 @@ Loitering-person:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -580,6 +685,8 @@ Intrusion-at-least-two:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -592,6 +699,8 @@ Intrusion-any:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -604,6 +713,8 @@ Intrusion-except-two:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -616,6 +727,8 @@ Intrusion-exactly-one:
   0:
     label:
       - sam3_Person
+    label_conf:
+      sam3_Person: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -628,9 +741,13 @@ Wearable-mask:
   0:
     label:
       - sam3_Face
+    label_conf:
+      sam3_Face: 0.8
   1:
     label:
       - sam3_Mask
+    label_conf:
+      sam3_Mask: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -643,9 +760,13 @@ Wearable-sunglasses:
   0:
     label:
       - sam3_Face
+    label_conf:
+      sam3_Face: 0.8
   1:
     label:
       - sam3_Sunglasses
+    label_conf:
+      sam3_Sunglasses: 0.8
   param:
     - conf: 0.8
       desc: 置信度
@@ -658,9 +779,13 @@ Wearable-hat:
   0:
     label:
       - sam3_Face
+    label_conf:
+      sam3_Face: 0.8
   1:
     label:
       - sam3_Hat
+    label_conf:
+      sam3_Hat: 0.8
   param:
     - conf: 0.8
       desc: 置信度

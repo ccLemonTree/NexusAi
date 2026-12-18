@@ -64,7 +64,8 @@ class Model(ModelClass):
             def process_one(info):
                 """处理单个检测框：yolov11推理 + rerank"""
                 cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
-                result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo, box_info=info)
+                result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo,
+                                    label_rules=self.second_rules, box_info=info)
                 logger.info(f"第二次检测结果：{result}")
                 result = [box for box in result if is_box_large_enough(box)]
 

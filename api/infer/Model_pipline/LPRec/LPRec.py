@@ -26,8 +26,9 @@ class Model(ModelClass):
             labels = cfg.logicModelDict[self.logicModelName][1]['label']
             for info in self.logicResult:
                 cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
-                boundingbox = analyseRun(labels, [cut_img, cut_img], self.cameraInfo, box_info=info)
-                if boundingbox != []:
+                boundingbox = analyseRun(labels, [cut_img, cut_img], self.cameraInfo,
+                                         label_rules=self.second_rules, box_info=info)
+                if boundingbox and boundingbox[0].confidence > self.second_rules.get(labels[0], {}).get("conf", 0):
                     info.parames_vector = {"carinfo": {
                         "lpr_id": boundingbox[0].parames_vector["idcard"],
                         "lpr_type": "",

@@ -38,7 +38,8 @@ class Model(ModelClass):
             using_phone = []
             for person in people:
                 crop = self.picture[person.y1:person.y2, person.x1:person.x2]
-                detections = analyseRun(phone_labels, [crop, crop], self.cameraInfo, box_info=person) if crop.size else []
+                detections = analyseRun(phone_labels, [crop, crop], self.cameraInfo,
+                                        label_rules=self.second_rules, box_info=person) if crop.size else []
                 using_phone.append(any(box.classname in phone_labels for box in detections))
 
             key = state_key(self.cameraInfo, self.logicModelName, rule)

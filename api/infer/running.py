@@ -7,16 +7,15 @@ executor = get_inference_executor()
 from tools.init import cfg
 from api.infer.Utils.analyse_utils import LabelToModel
 from api.infer.Utils.boundingbox import BoundingBox
+from api.infer.Utils.config import detection_rule
 
 
 def expand_logic_label_rules(label_rules, logic_model_dict):
     expanded_rules = dict(label_rules)
     for logic_label, rule in label_rules.items():
-        for stage in logic_model_dict.get(logic_label, {}).values():
-            if not isinstance(stage, dict):
-                continue
-            for label in stage.get("label", []):
-                expanded_rules[label] = rule
+        model = logic_model_dict.get(logic_label, {})
+        for label in model.get(0, {}).get("label", []):
+            expanded_rules[label] = detection_rule(model[0], label, rule, expanded_rules.get(label))
     return expanded_rules
 
 
@@ -31,7 +30,6 @@ def analyseRun(setsLabel, imgs, camerInfo=CameraInfo(),label_rules={},roi=None, 
     Return : [BoundingBox , ...]
     """
     img = imgs[0]
-    label_rules = expand_logic_label_rules(label_rules, cfg.logicModelDict)
     # 列表展平 去重
     setsLabel = set(setsLabel)  # ['car', 'illegal-car']
     # 逻辑标签集合
@@ -39,19 +37,24 @@ def analyseRun(setsLabel, imgs, camerInfo=CameraInfo(),label_rules={},roi=None, 
     # 首次分析 的标签集合 >>> {'car', 'truck'}
     unlogicAnalysis = set()
     logicAnalysis = set()
+    label_rules = dict(label_rules)
     # 提取 首次逻辑+非逻辑 分析的标签
     for lab in setsLabel:
         if lab in logicLabels:
-            for i in cfg.logicModelDict[lab][0]["label"]:
-                logicAnalysis.add(i)
+            model = cfg.logicModelDict[lab]
+            logicAnalysis.update(model[0]["label"])
+            if lab not in label_rules and model[0].get("label_conf"):
+                label_rules[lab] = {k: v for param in model["param"] for k, v in param.items() if k != "desc"}
         else:
             unlogicAnalysis.add(lab)
     # 结果并集 逻辑首次 + 非逻辑
     firstAnalysis = unlogicAnalysis | logicAnalysis
+    label_rules = expand_logic_label_rules(label_rules, cfg.logicModelDict)
     # 标签找模型
     analyseModels,modelConf = LabelToModel(firstAnalysis, cfg.unlogicModelDict)
     for key,value in modelConf.items():
-        modelConf[key] = label_rules.get(key,value)
+        if key in label_rules:
+            modelConf[key] = {**value, **label_rules[key]}
 
 
     firstResult, unlogicAnalyseTime = Unlogic_run(img, analyseModels, tritonServer, executor,label_rules= modelConf,box_info=box_info)

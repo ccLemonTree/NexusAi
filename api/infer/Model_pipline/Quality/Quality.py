@@ -13,7 +13,6 @@ class Model(ModelClass):
         try:
             boundingboxs = []
             logger.info(f"第一次检测结果：{self.logicResult}")
-            labels = cfg.logicModelDict[self.logicModelName][1]['label']
             if len(self.logicResult) !=0:
                 result = self.logicResult[0]
                 logger.info(result)

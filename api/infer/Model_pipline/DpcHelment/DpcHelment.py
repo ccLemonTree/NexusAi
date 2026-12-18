@@ -16,7 +16,8 @@ class Model(ModelClass):
 
             for info in self.logicResult:
                 cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
-                result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo, box_info=info)
+                result = analyseRun(labels, [cut_img, cut_img], self.cameraInfo,
+                                    label_rules=self.second_rules, box_info=info)
                 if len(result) !=0:
                     info.classname = self.logicModelName
                     boundingboxs.append(info)

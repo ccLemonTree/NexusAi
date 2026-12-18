@@ -16,7 +16,8 @@ class Model(ModelClass):
         for info in self.logicResult:
             cut_img = self.picture[info.y1:info.y2, info.x1:info.x2]
             height, width, channle = self.picture.shape
-            boundingboxs = analyseRun(labels, [cut_img, cut_img], self.cameraInfo, box_info=info)
+            boundingboxs = analyseRun(labels, [cut_img, cut_img], self.cameraInfo,
+                                      label_rules=self.second_rules, box_info=info)
             if len(boundingboxs) > 1:
                 for boxinfo in boundingboxs:
                     if boxinfo.y1 < int(height * 0.30):
