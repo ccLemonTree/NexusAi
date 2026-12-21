@@ -63,6 +63,6 @@ class Model(ModelClass):
                     raise ValueError("Failed to encode illegal parking baseline")
                 atomic_write(bg_path, encoded.tobytes())
             if result_list:
-                img_list = [self.pic2base64(self.picture)]
+                img_list = [self.pic2base64(cut_img)]
 
             return result_list, img_list
