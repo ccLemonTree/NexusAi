@@ -378,7 +378,7 @@ Hot-work:
   0:
     label:
       - rf_start
-    label_conf:
+    label_conf: 
       rf_start: 0.75
   1:
     label:

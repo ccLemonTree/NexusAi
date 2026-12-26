@@ -1,7 +1,7 @@
 import asyncio
 import os
 import time
-from typing import List, Optional
+from typing import List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
@@ -64,7 +64,9 @@ async def _get_eos_client(max_retries: int = 2):
         raise ConnectionError(f"EOS 客户端初始化失败，已重试 {max_retries} 次: {last_error}")
 
 
-async def load_eos_image(key: str, *, error_details: Optional[List[str]] = None) -> Optional[np.ndarray]:
+async def load_eos_image(
+    key: str, *, error_details: Optional[List[str]] = None, include_bytes: bool = False
+) -> Optional[Union[np.ndarray, Tuple[np.ndarray, bytes]]]:
     timeout = int(os.getenv("EOS_TIMEOUT", "15"))
     bucket = os.getenv("EOS_BUCKET", "")
     eos_url = f"{os.getenv('EOS_ENDPOINT', '').rstrip('/')}/{bucket}/{key.lstrip('/')}"
@@ -80,7 +82,7 @@ async def load_eos_image(key: str, *, error_details: Optional[List[str]] = None)
         if image is None:
             raise ValueError("cv2.imdecode 返回 None，可能不是合法图片")
         logger_vllm.info(f"EOS 图片下载成功 耗时={time.monotonic() - started:.3f}s size={len(data)}B key={key[:120]}")
-        return image
+        return (image, data) if include_bytes else image
     except asyncio.TimeoutError:
         error_detail = f"EOS 图片下载超时(>{timeout}s) eos_url={eos_url}"
     except Exception as e:

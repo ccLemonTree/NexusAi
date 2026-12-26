@@ -51,6 +51,14 @@ pip install -r requestments.txt
 *   **Triton 推理服务器**: 部署了视觉模型（如 yolov5, resnet 等）的推理服务地址。
 *   **模型权重**: 部分模型可能需要下载特定的权重文件，通常放置在 `api/infer/Triton_model/weights/` 目录下。
 
+#### 多帧分析原图保存
+
+`POST /ai/seefor/api/analyse/utils/vllm/frame` 将成功解码的整帧保存到现有共享挂载下的 `/ai/capture/back/search_pic/frame/<设备号>/<年月日_时分秒_UUID>/`。每次请求生成一个批次。EOS 图片保留 key 末尾的原始文件名、扩展名和文件内容。同批同设备出现重名时，后续同名图片分别存入 `duplicate_<UUID>/` 子目录。其他来源的图片按 `image_list` 中的位置从 `0001` 编号，JPEG 和 PNG 保留原始字节，其他可解码格式转为 PNG。
+
+设备号优先取顶层 `deviceId`，其次取 `deviceid`，缺失时从 EOS 的设备目录或 `设备号_时间戳.jpeg` 文件名中提取。例如 `2026/12/26/12/JRXBZ0015/JRXBZ0015_20261226121435078.jpeg` 对应设备 `JRXBZ0015`。同一批的多个设备分别建目录并共用批次号。无法识别的图片沿用批内唯一设备号，无法确定时归入 `unknown`。
+
+保存整帧与告警状态和 `SAVECROP` 无关。写入失败会记录错误，推理继续执行。请确保挂载可写并关注剩余容量，服务不会自动清理这些原图。
+
 ### 3. 启动服务
 
 项目主入口为 `main.py`。启动服务命令如下：

@@ -4,7 +4,9 @@ from fastapi import APIRouter, Form, File, UploadFile
 import numpy as np
 import cv2
 import os
+import re
 import uuid
+from pathlib import Path, PurePosixPath
 import json
 import traceback
 import httpx
@@ -26,13 +28,14 @@ import time
 import base64
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Union
 
 
 request_executor = get_executor(
     "REQUEST_MAX_WORKERS", default_scale=1, hard_cap=8, prefix="request"
 )
 logic_executor = get_logic_executor()
+FRAME_DIR = Path("/ai/capture/back/search_pic/frame")
 
 
 router = APIRouter()
@@ -89,6 +92,8 @@ class VLLMFrameRequest(BaseModel):
     prompt: str
     question: str
     image_list: List[ImageListItem]
+    deviceId: Optional[Union[str, int]] = None
+    deviceid: Optional[Union[str, int]] = None
 
 
 # 返回结构子模型
@@ -104,6 +109,70 @@ class VLLMFrameResponse(BaseModel):
     timeout: float
 
 
+def _eos_frame_device(key: str) -> Optional[str]:
+    path = PurePosixPath(key)
+    # EOS 常用格式为 年/月/日/时/设备号/设备号_时间戳.jpeg
+    if re.fullmatch(r"[A-Z]+[0-9]+", path.parent.name):
+        return path.parent.name
+    device, _, timestamp = path.stem.rpartition("_")
+    if re.fullmatch(r"[0-9]{14,17}", timestamp) and re.fullmatch(r"[\w-][\w.-]{0,127}", device):
+        return device
+    match = re.search(r"(?<![A-Za-z0-9])D[A-Z]*[0-9]+(?![A-Za-z0-9])", key)
+    return match.group() if match else None
+
+
+def _frame_devices(request: VLLMFrameRequest):
+    for value in (request.deviceId, request.deviceid):
+        device = str(value).strip() if value is not None else ""
+        if re.fullmatch(r"[\w-][\w.-]{0,127}", device):
+            return [device] * len(request.image_list)
+
+    devices = [_eos_frame_device(item.data_value) if item.data_type == "eos" else None
+               for item in request.image_list]
+    known = set(devices) - {None}
+    fallback = known.pop() if len(known) == 1 else "unknown"
+    return [device or fallback for device in devices]
+
+
+def _save_frame_batch(request, frames, started):
+    batch = time.strftime("%Y%m%d_%H%M%S", time.localtime(started)) + "_" + uuid.uuid4().hex
+    devices = _frame_devices(request)
+    directories = set()
+    for idx, frame in enumerate(frames):
+        if frame is None:
+            continue
+        image, data = frame
+        directory = FRAME_DIR / devices[idx] / batch
+        try:
+            if directory not in directories:
+                if FRAME_DIR.is_symlink() or directory.parent.is_symlink():
+                    raise OSError("原图目录不能是符号链接")
+                directory.mkdir(parents=True)
+                directories.add(directory)
+                logger_vllm.info(f"frame 原图批次目录: {directory}")
+            item = request.image_list[idx]
+            if item.data_type == "eos":
+                name = item.data_value.rsplit("/", 1)[-1]
+                if name in ("", ".", "..") or re.search(r"[\\:\x00-\x1f]", name):
+                    raise ValueError("EOS 文件名无效")
+            else:
+                ext = "jpg" if data.startswith(b"\xff\xd8") else "png"
+                if ext == "png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                    ok, data = cv2.imencode(".png", image)
+                    if not ok:
+                        raise ValueError("PNG 编码失败")
+                name = f"{idx + 1:04d}.{ext}"
+            try:
+                output = (directory / name).open("xb")
+            except FileExistsError:
+                # 同批重名时保留原文件名，单独存放后到的图片。
+                duplicate = directory / f"duplicate_{uuid.uuid4().hex}"
+                duplicate.mkdir()
+                output = (duplicate / name).open("xb")
+            with output:
+                output.write(data)
+        except (OSError, ValueError, cv2.error) as exc:
+            logger_vllm.error(f"frame 原图保存失败: {directory} 第{idx + 1}张: {exc}")
 
 
 @router.post("/utils/vllm/frame", response_model=VLLMFrameResponse)
@@ -128,7 +197,7 @@ async def openai_vllm_frame(request: VLLMFrameRequest):
         # === 1. 解码所有图片（EOS 并发下载） ===
         # 1a. 收集非EOS图片直接解码，EOS图片并发下载
         eos_tasks = {}  # {idx: img_item}
-        direct_imgs = {}  # {idx: decoded_img}
+        frames = [None] * len(image_list)  # 按请求顺序保留解码图和原始字节
 
         for idx, img_item in enumerate(image_list):
             data_type = img_item.data_type
@@ -138,41 +207,29 @@ async def openai_vllm_frame(request: VLLMFrameRequest):
                 if data_type == "eos":
                     # EOS 图片收集起来并发下载
                     eos_tasks[idx] = img_item
+                    continue
                 elif data_type == "url":
                     async with httpx.AsyncClient(timeout=30) as client:
                         resp = await client.get(data_value)
                         resp.raise_for_status()
                         img_bytes = resp.content
-                    arr = np.frombuffer(img_bytes, np.uint8)
-                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if img is not None:
-                        direct_imgs[idx] = img
-                    else:
-                        logger_vllm.warning(f"第{idx}张 URL 图片解码失败")
                 elif data_type == "base64":
                     img_bytes = base64.b64decode(data_value)
-                    arr = np.frombuffer(img_bytes, np.uint8)
-                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if img is not None:
-                        direct_imgs[idx] = img
-                    else:
-                        logger_vllm.warning(f"第{idx}张 base64 图片解码失败")
                 elif data_type == "localfile":
                     with open(data_value, "rb") as f:
                         img_bytes = f.read()
-                    arr = np.frombuffer(img_bytes, np.uint8)
-                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if img is not None:
-                        direct_imgs[idx] = img
-                    else:
-                        logger_vllm.warning(f"第{idx}张本地文件图片解码失败")
                 else:
                     logger_vllm.warning(f"未知的 data_type 类型: {data_type}, 跳过第{idx}张图片")
+                    continue
+                img = cv2.imdecode(np.frombuffer(img_bytes, np.uint8), cv2.IMREAD_COLOR)
+                if img is not None:
+                    frames[idx] = (img, img_bytes)
+                else:
+                    logger_vllm.warning(f"第{idx}张 {data_type} 图片解码失败")
             except Exception as e:
                 logger_vllm.warning(f"第{idx}张图片({data_type})处理异常: {e}")
 
         # 1b. 并发下载所有 EOS 图片
-        eos_results = {}
         eos_errors = {}
         if eos_tasks:
             logger_vllm.info(f"开始并发下载 {len(eos_tasks)} 张 EOS 图片")
@@ -181,8 +238,8 @@ async def openai_vllm_frame(request: VLLMFrameRequest):
                 errors = []
                 try:
                     logger_vllm.info(f"第{idx}张图片 EOS 下载: key={img_item.data_value}")
-                    img = await load_eos_image(img_item.data_value, error_details=errors)
-                    return (idx, img, errors)
+                    frame = await load_eos_image(img_item.data_value, error_details=errors, include_bytes=True)
+                    return (idx, frame, errors)
                 except Exception as e:
                     errors.append(f"key={img_item.data_value}: [{type(e).__name__}] {e}")
                     return (idx, None, errors)
@@ -194,26 +251,20 @@ async def openai_vllm_frame(request: VLLMFrameRequest):
                 if isinstance(outcome, Exception):
                     logger_vllm.error(f"EOS 并发下载异常: {outcome}")
                 else:
-                    idx, img, errors = outcome
-                    if img is not None:
-                        eos_results[idx] = img
+                    idx, frame, errors = outcome
+                    if frame is not None:
+                        frames[idx] = frame
                     else:
                         detail = "; ".join(errors)
                         eos_errors[str(idx)] = detail
                         logger_vllm.warning(f"第{idx}张 EOS 图片下载失败: {detail}")
 
-        # 1c. 按顺序合并所有解码结果
-        decoded_imgs = []
-        for idx in range(len(image_list)):
-            if idx in direct_imgs:
-                decoded_imgs.append(direct_imgs[idx])
-            elif idx in eos_results:
-                decoded_imgs.append(eos_results[idx])
-
-        failed_indices = [
-            str(idx) for idx in range(len(image_list))
-            if idx not in direct_imgs and idx not in eos_results
-        ]
+        # 1c. 裁剪前保存成功解码的整帧，按原始索引匹配 EOS key
+        loop = asyncio.get_running_loop()
+        decoded_imgs = [frame[0] for frame in frames if frame is not None]
+        if decoded_imgs:
+            await loop.run_in_executor(request_executor, _save_frame_batch, request, frames, start_total)
+        failed_indices = [str(idx) for idx, frame in enumerate(frames) if frame is None]
         if failed_indices:
             details = "; ".join(f"第{idx}张: {eos_errors[idx]}" if idx in eos_errors else idx for idx in failed_indices)
             raise ValueError(f"图片下载或解码失败: {details}")
@@ -263,7 +314,6 @@ async def openai_vllm_frame(request: VLLMFrameRequest):
         )
 
         # === 3. 调用 VLLM 推理 ===
-        loop = asyncio.get_running_loop()
         raw_result = await loop.run_in_executor(
             request_executor, chat_infer._frame_infer, system, question, cropped_imgs
         )
